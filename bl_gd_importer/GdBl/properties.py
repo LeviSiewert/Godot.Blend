@@ -347,8 +347,8 @@ from .promise import (
 
 
 class Property_Promise(Property_Base):
-    typing : StringProperty() #type:ignore
-    data : PointerProperty(type=BlPromise) #type:ignore
+    typing : bpy.types.StringProperty() #type:ignore
+    data : bpy.types.PointerProperty(type=BlPromise) #type:ignore
 
 class Property_Promise_Wrapped(Property_Wrapped):
     pass
