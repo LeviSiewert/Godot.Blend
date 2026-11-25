@@ -134,7 +134,7 @@ class PropertyOther():
             properties : BlProperties = session.options["properties"].properties.get()
             return node.export(properties=properties)
     class GdToBl(GdToBlTransformer):
-        subtypes = tuple(int, float, *BlVector.subtypes.values(), str)
+        subtypes = (int, float, *BlVector.subtypes.values(), str)
         def match(self, session, node):
             return isinstance(node, self.subtypes)
         def transform(self, session, node):

@@ -337,20 +337,26 @@ class Property_Bin_String(Property_Bin):
 
 ## PROMISE
 
-# from ..GdPy.core.structure import ( 
-#     Promise as GdPromise
-# )
-# from .structure import (
-#     Promise as BlPromise
-# )
+from ..GdPy.core.structure import ( 
+    Promise as GdPromise
+)
+from .promise import (
+    Promise as BlPromise
+)
+
+
 
 class Property_Promise(Property_Base):
     typing : StringProperty() #type:ignore
     data : PointerProperty(type=BlPromise) #type:ignore
-    
-# class Property_Bin_Promise(Property_Bin):
-#     in_types = (GdPromise, BlPromise)
-#     data : CollectionProperty(type=PropertyPromise) #type:ignore
+
+class Property_Promise_Wrapped(Property_Wrapped):
+    pass
+
+class Property_Bin_Promise(Property_Bin):
+    in_types = (GdPromise, BlPromise)
+    data : CollectionProperty(type=PropertyPromise) #type:ignore
+    wrapper : Type = Property_Promise_Wrapped
 
 
 ## ARRAY ## 
@@ -414,9 +420,13 @@ class Property_Array(Property_Base):
     def __contains__(self, item):
         return item in self.data.keys()
 
+class Property_Array_Wrapped(Property_Wrapped):
+    pass
+
 class Property_Bin_Array(Property_Bin):
     types = (list, GdArray)
     data : bpy.props.CollectionProperty(type=Property_Array) #type:ignore
+    wrapper : Type = Property_Array_Wrapped
 
 
 class DictItem(bpy.types.PropertyGroup):
@@ -490,10 +500,13 @@ class Property_Dict(Property_Base):
     def __contains__(self, item):
         return (item in self.keys(properties=None, return_type=ReturnType.POINTER)) or (item in self.values(properties=None, return_type=ReturnType.POINTER)) 
 
+class Property_Dict_Wrapped(Property_Dict):
+    pass
 
 class Property_Bin_Dict(Property_Bin):
     types = (dict, GdDictionary)
     data : bpy.props.CollectionProperty(type=Property_Dict) #type:ignore
+    wrapper : Type = Property_Dict_Wrapped
 
 class Properties(Properties_Base):
     _bins = ("bin_float", "bin_int", "bin_vector", "bin_string", "bin_array", "bin_dict")
@@ -517,8 +530,8 @@ classes = [
     Property_Bin_Vector,
     Property_String,
     Property_Bin_String,
-    # # Property_Promise,
-    # # Property_Bin_Promise,
+    Property_Promise,
+    Property_Bin_Promise,
     ArrayItem,
     Property_Array,
     Property_Bin_Array,
