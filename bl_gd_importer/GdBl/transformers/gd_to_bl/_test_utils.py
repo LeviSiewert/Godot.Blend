@@ -20,6 +20,12 @@ class TransformerDirect():
     bl_to_gd : Session
     gd_to_bl : Session
 
+    @pytest.fixture(autouse=True)
+    def setup_and_teardown(self):
+        self.setup()
+        yield
+        self.teardown()
+
     def setup(self):
         addon_ensure(True)
         self.bl_to_gd = make_bl_to_gd()
