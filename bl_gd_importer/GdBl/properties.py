@@ -347,15 +347,15 @@ from .promise import (
 
 
 class Property_Promise(Property_Base):
-    typing : bpy.types.StringProperty() #type:ignore
-    data : bpy.types.PointerProperty(type=BlPromise) #type:ignore
+    typing : bpy.props.StringProperty() #type:ignore
+    data : bpy.props.PointerProperty(type=BlPromise) #type:ignore
 
 class Property_Promise_Wrapped(Property_Wrapped):
     pass
 
 class Property_Bin_Promise(Property_Bin):
     in_types = (GdPromise, BlPromise)
-    data : CollectionProperty(type=PropertyPromise) #type:ignore
+    data : bpy.props.CollectionProperty(type=Property_Promise) #type:ignore
     wrapper : Type = Property_Promise_Wrapped
 
 
@@ -544,9 +544,12 @@ classes = [
 
 def register():
     for c in classes:
-        bpy.utils.register_class(c)
-        for l,n in getattr(c, "attach", tuple()):
-            setattr(l, n, bpy.props.PointerProperty(type=c))
+        try:
+            bpy.utils.register_class(c)
+            for l,n in getattr(c, "attach", tuple()):
+                setattr(l, n, bpy.props.PointerProperty(type=c))
+        except Exception as e:
+            raise Exception("test failed;", c, e)
 
 def unregister():
     for c in reversed(classes):
