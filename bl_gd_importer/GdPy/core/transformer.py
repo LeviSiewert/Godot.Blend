@@ -182,7 +182,7 @@ MemoEntry = namedtuple("Memo", ["result", "cache", "generator", "context"])
 
 class Session[T:TransformerSet, O:TransformerOptions]():
     memo : dict[int, MemoEntry]
-    transformer_sets : tuple[T]
+    transformer_sets : ContextVar[tuple[T]]
     options: dict[str, O]
     
     def get_id (self, obj:Any|None)->int:
@@ -208,17 +208,17 @@ class Session[T:TransformerSet, O:TransformerOptions]():
 
     def __init__(self, transformer_sets:Iterable[T]):
         self.memo = {}
-        self.transformer_sets = tuple(transformer_sets)
+        self.transformer_sets = ContextVar("",default=tuple(transformer_sets))
 
         self.options = {}
         _options_template = {}
-        for ts in self.transformer_sets:
+        for ts in self.transformer_sets.get():
             _options_template.update(ts.options)
         for k,v in _options_template.items():
             self.options[k] = v(self)
 
     def find_transformer(self, node)->tuple[Generator|Callable,bool]:
-        for ts in self.transformer_sets:
+        for ts in self.transformer_sets.get():
             t = ts.match(self, node, None)
             if not (t is None):
                 return t
