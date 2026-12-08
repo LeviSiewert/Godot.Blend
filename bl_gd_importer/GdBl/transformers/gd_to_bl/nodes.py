@@ -24,9 +24,9 @@ BlObject : TypeAlias = Any
 class OPTIONS():
     class BlToGd(TransformerOptions):
         def __init__(self, session):
-            self.resource = ContextVar(default=None)
-            self.subresource = ContextVar(default=None)
-            self.properties = ContextVar(default=None)
+            self.resource = ContextVar("",default=None)
+            self.subresource = ContextVar("",default=None)
+            self.properties = ContextVar("",default=None)
         resource : ContextVar[BlObject|None]
         subresource : ContextVar[BlObject|None]
         properties : ContextVar[BlProperties|None]
