@@ -138,7 +138,7 @@ class PropertyOther():
         def match(self, session, node):
             return isinstance(node, self.subtypes)
         def transform(self, session, node):
-            properties : BlProperties = session.options["properties"].properties.get()
+            properties : BlProperties = session.options["properties"].bl_properties.get()
             return properties.bin_store(node, return_type=ReturnType.POINTER)
 
 SUB_bl_to_gd = BlToGdTransformerSet("bl_to_gd::properties.py",
@@ -172,7 +172,7 @@ class Properties():
         def match(self, session, node)->bool:
             return isinstance(node, BlProperties)
         def transform(self, session, node)->Generator[Any, Any, GdProperties]:#->GdProperties:
-            t = session.transformer_sets.set(SUB_bl_to_gd)
+            t = session.transformer_sets.set(tuple([SUB_bl_to_gd]))
             di = yield from UTILITIES.iter_dict(node, return_type=ReturnType.PROPERTY)
             session.transformer_sets.reset(t)
             return GdProperties(di)
@@ -184,7 +184,7 @@ class Properties():
             bl_properties : Properties = session.options["properties"].bl_properties.get()
             assert isinstance(bl_properties, BlProperties)
 
-            t = session.transformer_sets.set(SUB_gd_to_bl)
+            t = session.transformer_sets.set(tuple([SUB_gd_to_bl]))
             prop = bl_properties
             for k,v in node.items():
                 e = prop.data.add()

@@ -224,6 +224,9 @@ from ..GdPy.core.values import (
     Array as GdArray,
     Dictionary as GdDictionary,
 )
+from ..GdPy.core.structure import (
+    Properties as GdProperties,
+)
 
 class Property_Vector(Property_Base):
     subtype : bpy.props.StringProperty() #type:ignore
@@ -523,7 +526,9 @@ class Properties(Properties_Base):
     data : bpy.props.CollectionProperty(type=ArrayItem) #type:ignore
 
     
-    def store(self, val:Iterable|dict):
+    def store(self, val:Iterable|dict|GdProperties):
+        if isinstance(val, (dict, GdProperties)):
+            val = val.items()
         for k,v in val:
             self[k] = v
     
@@ -532,11 +537,11 @@ class Properties(Properties_Base):
         self.clear()
         return val
     
-    def export(self)->dict|BlProperties:
-        return BlProperties({k:v for k,v in self.items(return_type=ReturnType.EXPORT)})
+    def export(self)->dict|Properties:
+        return GdProperties({k:v for k,v in self.items(return_type=ReturnType.EXPORT)})
     
     def items(self, return_type:ReturnType=ReturnType.WRAPPED):
-        for e in self.keys:
+        for e in self.data.values():
             yield e.name, self.bin_get(e.ptr, default=None,return_type=return_type)
     
     def values(self, return_type:ReturnType=ReturnType.WRAPPED):
@@ -549,7 +554,7 @@ class Properties(Properties_Base):
         if k in self.data.keys():
             e = self.data[k]
         else:
-            e = self.keys.add()
+            e = self.data.add()
             e.name = k
         e.ptr = self.bin_store(v, return_type=ReturnType.POINTER)
         if return_type is ReturnType.POINTER:
