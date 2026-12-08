@@ -11,8 +11,8 @@ class TestProperties(TransformerDirect):
 
     def setup(self):
         super().setup()
-        bpy.types.Scene.source = bpy.props.PointerProperty(type=Properties)
-        bpy.types.Scene.target = bpy.props.PointerProperty(type=Properties)
+        bpy.types.Scene.source = bpy.props.PointerProperty(type=BlProperties)
+        bpy.types.Scene.target = bpy.props.PointerProperty(type=BlProperties)
         self.source = bpy.types.Scene.source
         self.target = bpy.types.Scene.target
     
