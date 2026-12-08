@@ -41,12 +41,12 @@ from ....GdPy.core.structure import (
 BlObject : TypeAlias = Any
 
 class OPTIONS_GdToBl(TransformerOptions):
-    def __init__(self):
+    def __init__(self, session):
         self.bl_properties = ContextVar("", default=None)
     bl_properties : ContextVar[BlProperties|None]
 
 class OPTIONS_BlToGd(TransformerOptions):
-    def __init__(self):
+    def __init__(self, session):
         self.bl_properties = ContextVar("", default=None)
     bl_properties : ContextVar[BlProperties|None]
 

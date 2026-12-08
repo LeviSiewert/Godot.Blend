@@ -520,6 +520,64 @@ class Properties(Properties_Base):
     bin_dict : bpy.props.PointerProperty(type=Property_Bin_Dict) #type:ignore
     # # bin_promise : bpy.props.PointerProperty(type=Property_Bin_Promise) #type:ignore
 
+    data : bpy.props.CollectionProperty(type=ArrayItem) #type:ignore
+
+    
+    def store(self, val:Iterable|dict):
+        for k,v in val:
+            self[k] = v
+    
+    def dump(self):
+        val = self.export()
+        self.clear()
+        return val
+    
+    def export(self)->dict|BlProperties:
+        return BlProperties({k:v for k,v in self.items(return_type=ReturnType.EXPORT)})
+    
+    def items(self, return_type:ReturnType=ReturnType.WRAPPED):
+        for e in self.keys:
+            yield e.name, self.bin_get(e.ptr, default=None,return_type=return_type)
+    
+    def values(self, return_type:ReturnType=ReturnType.WRAPPED):
+        yield from self.bin_values(return_type=return_type)
+    
+    def keys(self):
+        yield from self.data.keys()
+        
+    def set(self, k, v, return_type=ReturnType.WRAPPED):
+        if k in self.data.keys():
+            e = self.data[k]
+        else:
+            e = self.keys.add()
+            e.name = k
+        e.ptr = self.bin_store(v, return_type=ReturnType.POINTER)
+        if return_type is ReturnType.POINTER:
+            return e
+        else:
+            return self.get(e.ptr, return_type=return_type)
+    
+    def get(self, k, default=UNSET, return_type=ReturnType.WRAPPED):
+        if not k in self.data.keys():
+            raise KeyError(k)
+        e = self.data[k]
+        return self.bin_get(e.ptr, default=default, return_type=return_type)
+
+    def __len__(self):
+        return sum((len(getattr(self, x)) for x in self._bins))
+
+    def __setitem__(self,k,v):
+        self.set(k,v, return_type=ReturnType.POINTER)
+    
+    def __getitem__(self,k):
+        return self.get(k)
+
+    def __delitem__(self,k):
+        ptr = self.get(k, return_type=ReturnType.POINTER)
+        self.bin_remove(k)
+        del self.data[k]
+
+        
 
 classes = [
     Property_Int,

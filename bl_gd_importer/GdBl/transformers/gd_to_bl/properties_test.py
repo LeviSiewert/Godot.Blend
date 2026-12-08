@@ -13,8 +13,9 @@ class TestProperties(TransformerDirect):
         super().setup()
         bpy.types.Scene.source = bpy.props.PointerProperty(type=BlProperties)
         bpy.types.Scene.target = bpy.props.PointerProperty(type=BlProperties)
-        self.source = bpy.types.Scene.source
-        self.target = bpy.types.Scene.target
+
+        self.source = bpy.data.scenes[0].source
+        self.target = bpy.data.scenes[0].target
     
     def teardown(self):
         self.source = None
@@ -35,8 +36,8 @@ class TestProperties(TransformerDirect):
     def data(self)->Generator[None,tuple,None]:
         ''' Yield Blender data and GdResource eq. Within context of load_bl_file for entire duration '''
         
-        self.gd_to_bl.options["properties"].properties.set(self.target)
-        self.bl_to_gd.options["properties"].properties.set(self.target)
+        self.gd_to_bl.options["properties"].bl_properties.set(self.target)
+        self.bl_to_gd.options["properties"].bl_properties.set(self.target)
         ## Gd->Bl Transformer requires a pre-set target object (as new object cannot be instanced and attached)
 
         def clean():
