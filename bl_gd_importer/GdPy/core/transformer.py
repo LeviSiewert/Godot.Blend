@@ -140,7 +140,7 @@ class Transformer[I:Any, O:Any]():
 
     def match(self, session:Session, node:Any|I)->bool:
         ''' When part of a TransformerSet this will be checked to see  '''
-        raise NotImplementedError("Abstract class!")
+        raise NotImplementedError("Abstract class!", self.__class__, node)
 
 class TransformerOptions():
     ''' Class that is instanciated at session creation to hold ContextVars and 'shift' the Cache id space, allowing for context dependent caching.
