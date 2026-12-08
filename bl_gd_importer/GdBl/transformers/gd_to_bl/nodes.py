@@ -39,9 +39,9 @@ class OPTIONS():
         
     class GdToBl(TransformerOptions):
         def __init__(self, session):
-            self.resource = ContextVar(default=None)
-            self.subresource = ContextVar(default=None)
-            self.properties = ContextVar(default=None)
+            self.resource = ContextVar("",default=None)
+            self.subresource = ContextVar("",default=None)
+            self.properties = ContextVar("",default=None)
         resource : ContextVar[GdResource|None]
         subresource : ContextVar[GdResource|None]
         properties : ContextVar[GdProperties|None]
