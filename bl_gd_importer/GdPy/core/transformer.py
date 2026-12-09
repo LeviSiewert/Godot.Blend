@@ -277,7 +277,7 @@ class Session[T:TransformerSet, O:TransformerOptions]():
             return res
 
         ## create iterator and send first result
-        if isgeneratorfunction:
+        if not isgenerator(t.transform):
             iterator = self.iterator(uid, t.transform(self, node), **_settings)
         else: 
             ## Generator that has already been started for some reason.
