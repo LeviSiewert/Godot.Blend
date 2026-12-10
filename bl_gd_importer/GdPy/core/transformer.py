@@ -119,7 +119,7 @@ class Transformer[I:Any, O:Any]():
         
         Notes:
         - The generator itself is cached in a memo until a result is returned if `memoized` and `caching` (See session)
-        - The context is copy-on-start of generator, and re-entered whenever the generator is stepped. 
+        - The context is copy-on-start of generator, and re-entered whenever the generator is stepped.
 
         Instructions:
         - yield flags such as TRANSFORM for all components that can be changed by other session transformers.
@@ -244,7 +244,9 @@ class Session[T:TransformerSet, O:TransformerOptions]():
             if memo.generator:
                 ## Run iterator with settings
                 try:
-                    return memo.context.run(memo.generator.send, {**settings, "step":step})
+                    return memo.generator.send({"step":step, **settings})
+
+                    # return memo.context.run(memo.generator.send, {**settings, "step":step})
                 except StopIteration as e:
                     return e.value
 
@@ -324,6 +326,8 @@ class Session[T:TransformerSet, O:TransformerOptions]():
 
         if (not memoized):
             memo = MemoEntry(None,None,None,context=copy_context())
+        else:
+            memo = self.memo[uid]
 
         c = True
         while c:
@@ -333,14 +337,17 @@ class Session[T:TransformerSet, O:TransformerOptions]():
                 send_val = settings.get("send_value", send_val)
 
                 ## Actual operation of 'Inner Generator'
-                flag = transform.send(send_val)
+                ## Execute w/ memo.context:
+                flag = memo.context.run(transform.send, send_val)
+                # flag = transform.send(send_val)
 
                 if memoized:
                     ## MemoEntry is immutable and entry may have changed per iter as flags integrate.
                     memo = self.memo[uid]
 
                 if isinstance(flag, Flag):
-                    do_yield, yield_val, send_val = flag.intigrate(self, uid, memo, settings, contextual=contextual, memoized=memoized, caching=caching)
+                    ## Execute w/ memo.context:
+                    do_yield, yield_val, send_val = memo.context.run(flag.intigrate, self, uid, memo, settings, contextual=contextual, memoized=memoized, caching=caching)
 
                     if do_yield:
                         ## return yield_val, recieve settings from Session.Transform call
@@ -357,9 +364,11 @@ class Session[T:TransformerSet, O:TransformerOptions]():
                     ## clean self from memo             
                     memo = self.memo[uid]
                     self.memo[uid] = MemoEntry(result=e.value, cache=memo.cache, generator=None, context=None)
+                ## Log w/ session context
                 return e.value
 
             except:
+                ## Log w/ session context
                 raise
             
     def __repr__(self):
