@@ -123,17 +123,22 @@ def test_context_simple():
         depth : ContextVar[int] = 0
         def __init__(self):
             self.depth = ContextVar("dept", default=0)
+    count = ContextVar("", default=0)
     class _transformer(Transformer):
         def match(self, session, node):
             return True
+
         def transform(self, session, node:_Node)->Generator:
+
             assert node.depth == session.options["test"].depth.get()
 
             with cvar_as(session.options["test"].depth, node.depth + 1):
-                yield TRANSFORM_CHILDREN(node.children)
+                res = yield TRANSFORM_CHILDREN(node.children)
 
             assert node.depth == session.options["test"].depth.get()
             
+            session.c_run(count.set, session.c_run(count.get)+1)
+
     session = Session([TransformerSet("", [_transformer], options={"test":_options})], )
 
     root = _Node("A", 0, [
@@ -147,7 +152,8 @@ def test_context_simple():
 
     result = session.transform(root)
 
-    raise Exception(session.log_pointer.get())
+    assert session.c_run(count.get) == 6
+
 
 # def test_log_tree_basic():
 #     class _Node():
@@ -222,5 +228,5 @@ def test_context_simple():
 #     except:
 #         pass
     
-#     assert session.context.run(session.log_root.get) == trg
+#     assert session.c_run(session.log_root.get) == trg
 #     # assert session.log_root.get() == trg

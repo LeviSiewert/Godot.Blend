@@ -29,10 +29,7 @@ class LOG(Flag):
         self.children = []
     def execute(self, session:Session, cid:int, settings:dict)->tuple[bool,Any,Any]:
         ptr = session.context.run(session.log_pointer.get)
-        if ptr is None:
-            session.context.run(session.log_pointer.set, self)
-        else:
-            ptr.children.append(self)
+        ptr.children.append(self)
         ## if not retrieved via session.context, this would attach itself to the incorrect node in many circumstances
         return False, None, None
     def render(self)->str:
@@ -139,13 +136,16 @@ class Session():
     def options(self, val):
         self.context.run(self._options.set, val)
 
+    def c_run(self, func, *args, **kwargs):
+        return self.context.run(func, *args, **kwargs)
+
     def __setup__(self):
         self._options = ContextVar("", default={})
         self.transformer_sets = ContextVar("", default=tuple())
         self.log_pointer = ContextVar("", default=None)
+        self.log_pointer.set(LOG(LogMode.ROOT))
         self.cache = {}
         self.context = copy_context()
-        self.log_pointer.set(LOG(LogMode.ROOT))
 
     def __init__(self, transformer_sets:Iterable):
         self.__setup__()
@@ -181,6 +181,8 @@ class Session():
         cid = self.get_cache_id(node, kwargs)
         cached = self.cache.get(cid, None)
 
+        kwargs["_depth"] = kwargs.get("_depth",0) + 1 
+
         if cached is None:
             _transformer : Transformer = self.get_transformer(node)
 
@@ -194,8 +196,12 @@ class Session():
                 cid = cid, 
             )
             self.cache[cid]=cached
+            l = LOG(LogMode.TRANSFORM)
+            l.execute(self, None, kwargs) ## attaches to log tree
+            t = cached.context.run(self.log_pointer.set,l)
+
             try:
-                ret, value = next(cached.transformer)
+                ret, value = cached.context.run(next, cached.transformer)
                 if ret:
                     return value
             except StopIteration as e:
@@ -204,35 +210,36 @@ class Session():
                 LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
                 raise
 
-        
-        if not (cached.steps is None):
-            if (step:=kwargs.get("step", None)) in cached.steps.keys():
-                LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
-                return cached.steps[step]
+        else:
+            if not (cached.steps is None):
+                if (step:=kwargs.get("step", None)) in cached.steps.keys():
+                    LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
+                    return cached.steps[step]
+
+            transformer : Generator = cached.transformer
+
+            l = LOG(LogMode.TRANSFORM)
+            l.execute(self, None, kwargs) ## attaches to log tree
+            t = cached.context.run(self.log_pointer.set,l)
 
         if cached.completed:
             LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
             return cached.completed_result
 
-        transformer : Generator = cached.transformer
-
-        l = LOG(LogMode.TRANSFORM)
-        l.execute(self, None, kwargs) ## attaches to log tree
-        t = self.context.run(self.log_pointer.set, l)
-        ## set within session context, not local context (which could overlap)
-
         while True:
             try:
-                ret, value = transformer.send(kwargs)
+                ret, value = cached.context.run(transformer.send,kwargs)
                 if ret:
                     return value
             except StopIteration as e:
                 l.kwargs["result"] = e.value.__repr__()
                 return e.value
-            except:
+            except Exception as e:
+                if kwargs["_depth"] == 0:
+                    e.add_note(self.c_run(self.log_pointer.get).render())
                 raise
             finally:
-                self.context.run(self.log_pointer.reset, t)
+                cached.context.run(self.log_pointer.reset, t)
 
 
     def middle(self, cid:int, transformer:Transformer, generator:Generator, kwargs:dict)->Generator[Any,Any,tuple[bool,Any]]:
@@ -271,9 +278,9 @@ class Session():
             except StopIteration as e:
                 self.cleanup(cid, e.value)
                 return e.value
-            except:
+            except Exception as e:
                 LOG(LogMode.ERROR).execute(self, None, kwargs)
-                raise
+                raise e
 
     def cleanup(self, cid, completed_result:Any):
         cached : CacheEntry = self.cache[cid]
