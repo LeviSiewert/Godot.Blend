@@ -1,0 +1,128 @@
+2/2/03
+
+-B ~!> ...
+ |  :: Transformer
+ |  :: Settings
+ |- C -> C1 
+ |- D @step ~> D1
+ |- D @step ~C> D2
+ |  | F -> F1
+ |- D ~C!> ...
+    |  \\ @step ~> D1 
+    |  \\ @step ~C> D2 
+    |  :: Transformer
+    |  :: Settings
+    |- E -> E1 
+>   |- ERROR(...)
+
+Partial: A ~> B
+Partial Error: A ~!> B
+Partial Error Step: A @step ~!> B
+
+Nonpartial Step, Completed: A @step -> B 
+    - Usually due to Missing step in flags
+Partial Step, Incomplete: A @step ~> B 
+
+Complete: A -> B
+Complete w/ step req: A @step -> B
+Cache Retrieved: A -C> B    
+Cache w/ Step req Retrieved, source complete: A @step -C> B
+Cache w/ Step req Retrieved, source incomplete: A @step ~C> B
+    - Usually due to Missing step in flags
+
+@step -C> cached at step, truncated 
+
+
+pointer layout is:
+{{"   | " * depth} OR {"   " * depth + "|"}} {source: *} {step ?} {state: "~" "-"} {error ?} {cached ?} > {target: "..." OR * }  
+
+Should commands should be integrated??? IE transform children -> ...
+Should source/target be truncated to types?
+
+~~~
+
+Test:
+
+- Convert tree of strings to secondary tree, verify error output structure.
+- 
+
+
+...
+
+
+The only location that is consistent in all execution and allows cached responce, context and executes the loop is the `iterator` function
+
+The primary problem thatI can figure out currently is that logging of execution must be returned somehow, including contextually. THis is unfortunatly obscured by design.
+
+The next way then to possibly do things is store execution to the session via logging style, recording a depth on the session and not in a .
+
+This would look something like
+
+```python
+
+class Session():
+    logs : list[tuple[int,str]]
+    current_log_depth : int 
+
+    def tranform(self):
+        > log to session
+        
+    def iterator(self):
+        with current_log_depth =+ 1:  
+            > action
+            > log to session
+    
+    def log(self, source, target, log_options):
+        pass
+
+class Flag():
+    def integrate():
+        > Log to session / change log mode?
+        pass
+
+```
+
+This way all units act independently but build a central sequencial log, and done in a way that could defer to a central log function.
+
+Also in this way it should be noted that all logs will be in inverse order.
+
+Perhaps a better way to go about this is a seperate simplified tree structure, where "parent" is known "contextually".
+However "contextually" may have to be a stack? Checking how context is implemented in the transform func call
+
+...
+
+Currently the best option is to move the context entry to inside the iterator function, 
+as it's the wrapper that actually calls the `Transformer.transform` function
+
+...
+
+Negative, as the iterator copies the current ctx
+
+The best way to do things is enter a seperate context on the session and log/pop externally?
+
+
+...
+
+
+```
+
+class Session():
+    active_log: ContextVar[Log]
+    
+    def transform(self):
+        
+        ...
+
+class Log():
+    selected : bool
+    children : list[LogEvent]
+    def draw()->str: ...
+
+class Log_Transform(Log):
+    pass
+
+class Log_Error(Log):
+    pass
+
+
+```

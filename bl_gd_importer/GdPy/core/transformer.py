@@ -1,7 +1,7 @@
 from __future__ import annotations
 from typing import Generator, Any, Callable, Iterable
 from inspect import isgeneratorfunction, isgenerator, isclass
-from contextvars import ContextVar, copy_context
+from contextvars import ContextVar, copy_context, Context
 from contextlib import contextmanager
 from collections import namedtuple
 
@@ -68,6 +68,10 @@ class TRANSFORM(Flag):
     def intigrate(self, session, uid, memo, settings, contextual:bool, memoized:bool, caching:bool)->Any:
         return False, None, session.transform(self.item, **self.settings)
 
+class LOG(Flag):
+    ''' Macro for Session.log  ''' 
+    pass
+
 class TRANSFORM_CHILDREN(Flag):
     ''' Essentially a macro for session.transform(...), but is prefered in use for clarity '''
     __slots__ = tuple()
@@ -119,7 +123,7 @@ class Transformer[I:Any, O:Any]():
         
         Notes:
         - The generator itself is cached in a memo until a result is returned if `memoized` and `caching` (See session)
-        - The context is copy-on-start of generator, and re-entered whenever the generator is stepped.
+        - The context is copy-on-start of generator, and re-entered whenever the generator is stepped. 
 
         Instructions:
         - yield flags such as TRANSFORM for all components that can be changed by other session transformers.
@@ -179,12 +183,17 @@ class TransformerSet[T:Transformer, O:TransformerOptions]():
 
 
 MemoEntry = namedtuple("Memo", ["result", "cache", "generator", "context"])
+LogNode = namedtuple("LogNode", ["type", "data", "children"])
 
 class Session[T:TransformerSet, O:TransformerOptions]():
     memo : dict[int, MemoEntry]
     transformer_sets : ContextVar[tuple[T]]
     options: dict[str, O]
-    
+    session_ctx : Context = None
+    logging : bool = False
+    log_root : LogNode = None
+    log_pointer : ContextVar[LogNode]
+
     def get_id (self, obj:Any|None)->int:
         return id(obj) + self.get_id_contributor_sum(obj)
 
@@ -206,9 +215,16 @@ class Session[T:TransformerSet, O:TransformerOptions]():
                 context = memo.context,
             )
 
-    def __init__(self, transformer_sets:Iterable[T]):
+    def __init__(self, transformer_sets:Iterable[T], logging:bool=False):
         self.memo = {}
         self.transformer_sets = ContextVar("",default=tuple(transformer_sets))
+        
+        self.context = copy_context()
+
+        if logging:
+            self.logging = logging
+            self.log_pointer = ContextVar("log_pointer", default=None)
+            self.log_root = ContextVar("log_root", default=None)
 
         self.options = {}
         _options_template = {}
@@ -229,16 +245,20 @@ class Session[T:TransformerSet, O:TransformerOptions]():
 
         uid = self.get_id(node)
 
+        ## ENSURE LOG
+
         if not ((memo:=self.memo.get(uid,None)) is None): ## Is memoized, has some sort of cache
             memo : MemoEntry
 
             if (not (step is None)) and (not (memo.cache is None)):
                 ## Fetch cached and return w/a
                 if not((res:=memo.cache.get(step, _UNSET)) is _UNSET):
+                    ## LOG
                     return res
 
             elif (step is None) and (not (memo.result is _UNSET)):
                 ## Fetch cached result and return w/a
+                ## LOG
                 return memo.result
             
             if memo.generator:
@@ -252,6 +272,7 @@ class Session[T:TransformerSet, O:TransformerOptions]():
 
             elif not allow_restart_generator:
                 ## Case where cache[step] is never fullfilled while executing, generator is complete and this is called again
+                ## LOG
                 raise Exception("Tranform query already completed, request non-normal. \n Check requested step, caching & memoization flags, context dependent steps for caching options before considering the `allow_restart_generator` option  ")
 
         t : Transformer = self.find_transformer(node)
@@ -306,6 +327,9 @@ class Session[T:TransformerSet, O:TransformerOptions]():
         
         except StopIteration as e:
             return e.value
+        except:
+            ... #LOG
+            raise
 
     @staticmethod
     def _runw(_memo:MemoEntry, func, *args, **kwargs):
@@ -344,6 +368,7 @@ class Session[T:TransformerSet, O:TransformerOptions]():
                 if memoized:
                     ## MemoEntry is immutable and entry may have changed per iter as flags integrate.
                     memo = self.memo[uid]
+                    ... #LOG??
 
                 if isinstance(flag, Flag):
                     ## Execute w/ memo.context:
@@ -352,10 +377,12 @@ class Session[T:TransformerSet, O:TransformerOptions]():
                     if do_yield:
                         ## return yield_val, recieve settings from Session.Transform call
                         _settings = yield yield_val
+                        ... #LOG??
                         if not (_settings is None):
                             settings = _settings
                         del _settings
                 else: 
+                    ... #LOG??
                     raise Exception("UNKNOWN Flag:", flag)
 
             except StopIteration as e:
@@ -365,10 +392,11 @@ class Session[T:TransformerSet, O:TransformerOptions]():
                     memo = self.memo[uid]
                     self.memo[uid] = MemoEntry(result=e.value, cache=memo.cache, generator=None, context=None)
                 ## Log w/ session context
+                ... #LOG??
                 return e.value
 
             except:
-                ## Log w/ session context
+                ... #LOG
                 raise
             
     def __repr__(self):

@@ -146,8 +146,83 @@ def test_context_simple():
     ])
 
     result = session.transform(root)
+
+def test_log_tree_basic():
+    class _Node():
+        def __init__(self, flag_data:dict):
+            self.flag_data = flag_data
+    class _transformer():
+        def match(self, session, node):
+            return True
+        def transform(self, session, node:_Node)->Generator:
+            yield LOG(**node.flag_data)
+
+    trg = LogNode("T", {"Source":"A", "Target":"A1"})
+    src = _Node({"Source":"A", "Target":"A1"})
+
+    session = Session([TransformerSet("", [_transformer])], logging=True)
+    session.transform(src)
+
+    assert session.log_root.get() == trg
+
+
+
+def test_log_tree():
+    ''' This tests should be determining the order of operations that are reproduced by the log tree, 
+    and verify correct ordering of tree creation, and tree context. 
+    '''
+    class _Node():
+        def __repr__(self,):
+            return self.name
+        def __init__(self, name:str, target_name:str, children:Iterable=tuple(), steps:int=0, error=False):
+            self.name = name
+            self.children = children
+            self.target_name = target_name
+            self.steps = steps
+            self.error = error
+        def __hash__(self):
+            return hash(self.name)
+    class _transformer():
+        def match(self, session, node):
+            return True
+        def transform(self, session, node:_Node)->Generator:
+            ''' Iterate over instructions '''
+            for i in len(node.steps):
+                yield STEP(str(i), None)
+            for c in node.children:
+                yield TRANSFORM(c)
+            if node.error:
+                raise NotImplementedError()
+            return node.target_name
+
+    trg = LogNode("T", {"Source":"A", "Target":"A1"}, [
+        LogNode("T", {"Source":"B", "Target":"B1"}, []),
+        LogNode("T", {"Source":"C", "Target":"...", "step":"1", "partial":True}, []),
+        LogNode("T", {"Source":"C", "Target":"C1"}, [
+            LogNode("T", {"Source":"E", "Target":"E1"}, []),
+        ]),
+        LogNode("T", {"Source":"C", "Target":"C1", "Cached":True}, []),
+        LogNode("T", {"Source":"F", "Target":"...", "Error":True, "Selected":True}, []), 
+    ])
+
+    src = _Node(name="A", target_name="A1", children=[
+        _Node(name="B", target_name="B1", children=[]),
+        _Node(name="C", target_name="C1", steps=1, children=[
+             _Node(name="E", target_name="E1", children=[]),
+        ]),
+        _Node(name="C", target_name="C1"), ## Should be retrieved fr hash
+        _Node(name="F", target_name="F1", error=True),
+    ])
+
+    session = Session([TransformerSet("", [_transformer])], logging=True)
     
+    try:
+        session.transform(src)
+    except:
+        pass
     
+    assert session.context.run(session.log_root.get) == trg
+    # assert session.log_root.get() == trg
 
 # class N():
 #     name : str
