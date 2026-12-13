@@ -57,7 +57,7 @@ class PyToGd_Options(TransformerOptions):
     float_tail_min_len : ContextVar[int] = 1
     float_tail_max_len : ContextVar[int] = -1
 
-    def __init__(self, session:Session):
+    def __init__(self):
         uid = str(id(self))
         self.str_use_quotations = ContextVar(uid+"::str_use_quotations", default=True)
         self.float_as_int_ok = ContextVar(uid+"::float_as_int_ok", default = True )

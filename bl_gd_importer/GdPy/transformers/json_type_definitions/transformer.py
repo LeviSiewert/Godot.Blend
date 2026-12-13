@@ -51,7 +51,7 @@ class _Bases():
             return node.get("_type", None) in self.keys
 
 class Options_FrFile(TransformerOptions):
-    def __init__(self, session):
+    def __init__(self):
         self.get_hint = ContextVar("get_hint",default=None)
         self.get_type = ContextVar("get_type",default=None)
         self.get_usage = ContextVar("get_usage",default=None)

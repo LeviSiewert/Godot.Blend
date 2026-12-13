@@ -243,7 +243,7 @@ class Test_Scene(_StructureTest):
 
         # raise Exception(session.options["structure"].resource.get())
         # session.options["structure"].test_flag.set(True)
-        # raise Exception(session.memo)
+        # raise Exception(session.cache)
 
         txt = '''
             [gd_scene format=3 uid="uid://bi8mq3bc2koab"]

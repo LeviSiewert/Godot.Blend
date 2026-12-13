@@ -48,7 +48,7 @@ class Test_FUCKING_HASH():
         
 class Test_Options():
     def test_render_basic(self):
-        options = PyToGd_Options(None)
+        options = PyToGd_Options()
 
         with cvar_as(options.float_as_int_ok, True):
             assert options.render_float(0.0) == "0"

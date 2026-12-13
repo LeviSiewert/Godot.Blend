@@ -24,7 +24,7 @@ EMPTY_DICT = {}
 
 
 class OPTIONS_GdToPy(TransformerOptions):
-    def __init__(self, session):
+    def __init__(self):
         self.resource = ContextVar("subresource", default = None)
         self.subresource = ContextVar("subresource", default = None)
         self.properties = ContextVar("properties", default = None)
@@ -62,7 +62,7 @@ class MACROS:
         return res
 
 class OPTIONS_PyToGd(TransformerOptions):
-    def __init__(self, session):
+    def __init__(self):
         self.resource = ContextVar("subresource", default = None)
         self.subresource = ContextVar("subresource", default = None)
         self.properties = ContextVar("properties", default = None)
@@ -531,7 +531,7 @@ class _Resource():
 
             # if len(_declared_extres)>0:
             #     # raise Exception(_declared_extres)
-            #     raise Exception(session.memo[session.get_id(_declared_extres["cjkvk7qbv5oby"])])
+            #     raise Exception(session.cache[session.get_id(_declared_extres["cjkvk7qbv5oby"])])
 
             session.options["structure"].resource.reset(t0)
             session.options["structure"].subresource.reset(t1)

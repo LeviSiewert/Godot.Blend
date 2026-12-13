@@ -26,7 +26,7 @@ class _StructureTest[T:Type]():
     def _yield_gd_to_py(self,)->Generator[tuple[Any,Any]]:
         for txt, obj in self.data(gd_to_py):
             parsed = make_parser_cached(self._parser_key).parse(txt)
-            gd_to_py.memo.clear()
+            gd_to_py.cache.clear()
             
             ## FOR SOME REASON id(LarkToken) is reusing/producing a non-unique ID between parsing sessions, or id() is evaluating form (not recursive content) 
             res = gd_to_py.transform(parsed)
@@ -38,7 +38,7 @@ class _StructureTest[T:Type]():
             # parsed = make_parser_cached(self._parser_key).parse(txt)
             
             ## FOR SOME REASON id(LarkToken) is reusing/producing a non-unique ID between parsing sessions, or id() is evaluating form (not recursive content) 
-            py_to_gd.memo.clear()
+            py_to_gd.cache.clear()
             from ._transformer import PyToGd_Session
             assert isinstance(py_to_gd, PyToGd_Session) 
             res = py_to_gd.transform(obj)
@@ -64,4 +64,4 @@ class _StructureTest[T:Type]():
         g = ground.replace("\n","").replace("\t","").replace(" ","")
         n = new.replace("\n","").replace("\t","").replace(" ","")
         if not ( g == n ):
-            raise AssertionError(ground, new, obj, session.get_id(obj), session.memo.get(session.get_id(obj))) 
+            raise AssertionError(ground, new, obj, session.get_id(obj), session.cache.get(session.get_id(obj))) 
