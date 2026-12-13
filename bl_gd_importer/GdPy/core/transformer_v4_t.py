@@ -44,9 +44,10 @@ class STEP(Flag):
         self.value = value
         self.caching = caching
     def execute(self, session:Session, cid:int, settings:dict)->tuple[bool,Any,Any]:
-        if self.caching:
-            session.cache[cid].steps[self.name] = self.value
-        if settings.get("step") == self.name:
+        if settings.get("step", None) == self.name:
+            if self.caching:
+                session.cache[cid].steps[self.name] = self.value
+            del settings["step"]
             return True, self.value, self.value  
         
         return False, None, False
@@ -212,9 +213,7 @@ class Session():
 
         else:
             if not (cached.steps is None):
-                if (step:=kwargs.get("step", None)) in cached.steps.keys():
                     LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
-                    return cached.steps[step]
 
             transformer : Generator = cached.transformer
 
@@ -245,15 +244,17 @@ class Session():
     def middle(self, cid:int, transformer:Transformer, generator:Generator, kwargs:dict)->Generator[Any,Any,tuple[bool,Any]]:
         '''
         Purpose:
-        - maintain `send_value` between steps
-        - update cache w/a`
-            - On step
-            - On complete
-        - execute flags
+        - Standard interface between (inner-Transformer.transform) to (outer-self.transform)
+            - Return (return:bool, value:Any) for outer-self.transform
+            - Update input kwargs (contains flag relevent data)
+        - Maintain `send_value` between steps
+        - Update cache w/a via `self.cleanup`
+        - Execute flags
         Notes:
-        - Flags are executed/evaluated here.
-        - kwargs are updated each iteration from outer transform.
-            - Step
+        - Most flags are executed/evaluated here.
+            - Some logs are in outer-self.transform
+        - kwargs are **updated** each iteration from outer-self.transform.
+            - This may cause problems if the step is not "consumed", so the step flag removes the step w/a
         '''
         ## Purpose of this generator is to hold the `send_value` between execution steps.
 
