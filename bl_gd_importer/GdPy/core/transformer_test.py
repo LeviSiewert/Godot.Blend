@@ -158,7 +158,7 @@ def test_context_simple():
 
     assert session.c_run(count.get) == 6
 
-    raise Exception(session.log_pointer.get().render(session))
+    # raise Exception(session.current_log_ptr.render(session))
 
 
 
