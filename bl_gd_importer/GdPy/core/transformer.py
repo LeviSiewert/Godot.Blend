@@ -157,6 +157,12 @@ CacheEntry = namedtuple("CacheEntry", ["cid","ctx","cls","gen","steps","complete
 
 
 class Session():    
+    '''  
+    - The root object hosting Transformer Sets, Options and is the interface for transformation
+    - Rules per cache are on the `Transformer` instances
+    - General settings are expressed via TransformerOption instances
+    - Holds a log tree, which are session ordered & nested data conversion
+    '''
     # flag_dump_cached_on_complete : bool = false
 
     cache : dict[int, CacheEntry]
