@@ -132,12 +132,16 @@ def test_context_simple():
 
             assert node.depth == session.options["test"].depth.get()
 
+            # yield LOG(LogMode.NOTE, note="Test")
             with cvar_as(session.options["test"].depth, node.depth + 1):
                 res = yield TRANSFORM_CHILDREN(node.children)
 
             assert node.depth == session.options["test"].depth.get()
             
             session.c_run(count.set, session.c_run(count.get)+1)
+
+            # if node.name == "F":
+            #     raise Exception()
 
     session = Session([TransformerSet("", [_transformer], options={"test":_options})], )
 
@@ -153,6 +157,9 @@ def test_context_simple():
     result = session.transform(root)
 
     assert session.c_run(count.get) == 6
+
+    raise Exception(session.log_pointer.get().render(session))
+
 
 
 # def test_log_tree_basic():

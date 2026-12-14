@@ -23,6 +23,7 @@ class LogMode(Enum):
     ERROR = 0
     TRANSFORM = 1
     ROOT = 2
+    NOTE = 3
 
 log_renderer : ContextVar[Session] = ContextVar("log_renderer")
 
@@ -36,18 +37,18 @@ class LOG(Flag):
         self.kwargs = kwargs
         self.children = []
     def execute(self, session:Session, cid:int, settings:dict)->tuple[bool,Any,Any]:
-        ptr = session.context.run(session.log_pointer.get)
-        ptr.children.append(self)
+        session.c_run(session.log_pointer.get).children.append(self)
         ## if not retrieved via session.context, this would attach itself to the incorrect node in many circumstances
         return False, None, None
     
     def render(self, session:Session)->str:
         renderer = log_renderer.get()
         t = renderer.options["meta"].session.set(session)
-        return log_renderer.get().transform(self)
-    
+        contents = log_renderer.get().transform(self)
+        return "\n".join(contents)
+
     def __repr__(self):
-        return "\n".join([str(self.mode), str(self.children)])
+        return "("+str(self.mode) + "[" + ",".join(["\n"+x.__repr__() for x in self.children]) +"])"
 
 class STEP(Flag):
     def __init__(self, name:str, value:Any, caching:bool=False):
@@ -193,13 +194,12 @@ class Session():
         cid = self.get_cache_id(node, kwargs)
         cached = self.cache.get(cid, None)
 
-        kwargs["_depth"] = kwargs.get("_depth",0) + 1 
-
         if cached is None:
             _transformer : Transformer = self.get_transformer(node)
-
+            context = copy_context()
+            ## MAYBE I NEED TO START A GENERATOR IN A CONTEXT?
             cached = CacheEntry(
-                context =copy_context(), 
+                context =context,
                 transformer_cls = _transformer,
                 transformer = self.middle(cid, _transformer, _transformer.transform(self, node), kwargs), 
                 steps = {}, 
@@ -208,9 +208,9 @@ class Session():
                 cid = cid, 
             )
             self.cache[cid]=cached
-            l = LOG(LogMode.TRANSFORM)
+            l = LOG(LogMode.TRANSFORM, source = node)
             l.execute(self, None, kwargs) ## attaches to log tree
-            t = cached.context.run(self.log_pointer.set,l)
+            t = self.c_run(self.log_pointer.set, l)
 
             try:
                 ret, value = cached.context.run(next, cached.transformer)
@@ -218,50 +218,55 @@ class Session():
                     return value
             except StopIteration as e:
                 return e.value
-            except:
-                LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
-                raise
+            except Exception as e:
+                e.add_note("RESULTS SHOULD SHOW HERE")
+                self.c_run(self.log_pointer.reset, t)
+                if self.c_run(self.log_pointer.get).mode is LogMode.ROOT:
+                    e.add_note(self.c_run(self.log_pointer.get).render(self))
+                raise e
+        
+        elif (cached.steps is None) and (kwargs.get("step") in cached.steps.keys()):
+            LOG(LogMode.TRANSFORM, source=node, cached=True).execute(self, None, kwargs)
+            return cached.steps[kwargs.get("step")]
 
         else:
-            if not (cached.steps is None):
-                    LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
-
-            transformer : Generator = cached.transformer
-
-            l = LOG(LogMode.TRANSFORM)
+            l = LOG(LogMode.TRANSFORM, source = node)
             l.execute(self, None, kwargs) ## attaches to log tree
-            if cached.context is None:
-                cached = CacheEntry(
-                    context = copy_context(), 
-                    transformer_cls = cached.transformer_cls, 
-                    transformer = cached.transformer, 
-                    steps = cached.steps, 
-                    completed_result = cached.completed_result, 
-                    completed = cached.completed, 
-                    cid = cached.cid, 
-                )
-                self.cache[cid] = cached
+            t = self.c_run(self.log_pointer.set,l)
 
-            t = cached.context.run(self.log_pointer.set,l)
+        if cached.context is None:
+            cached = CacheEntry(
+                context = copy_context(), 
+                transformer_cls = cached.transformer_cls, 
+                transformer = cached.transformer, 
+                steps = cached.steps, 
+                completed_result = cached.completed_result, 
+                completed = cached.completed, 
+                cid = cached.cid, 
+            )
+            self.cache[cid] = cached
 
         if cached.completed:
-            LOG(LogMode.TRANSFORM).execute(self, None, kwargs)
+            ## and memoized and not restart?
+            LOG(LogMode.TRANSFORM, source = node).execute(self, None, kwargs)
+            self.c_run(self.log_pointer.reset,t)
             return cached.completed_result
 
         while True:
             try:
-                ret, value = cached.context.run(transformer.send,kwargs)
+                ret, value = cached.context.run(cached.transformer.send,kwargs)
                 if ret:
+                    self.c_run(self.log_pointer.reset, t)
                     return value
             except StopIteration as e:
                 l.kwargs["result"] = e.value.__repr__()
+                self.c_run(self.log_pointer.reset, t)
                 return e.value
             except Exception as e:
-                if kwargs["_depth"] == 0:
+                self.c_run(self.log_pointer.reset, t)
+                if self.c_run(self.log_pointer.get).mode is LogMode.ROOT:
                     e.add_note(self.c_run(self.log_pointer.get).render(self))
-                raise
-            finally:
-                cached.context.run(self.log_pointer.reset, t)
+                raise e
 
 
     def middle(self, cid:int, transformer:Transformer, generator:Generator, kwargs:dict)->Generator[Any,Any,tuple[bool,Any]]:
@@ -286,6 +291,8 @@ class Session():
         if not isgenerator(generator):
             self.cleanup(cid, generator)
             return generator
+        
+        yield False, None
 
         while True:
             try:
@@ -327,14 +334,32 @@ class Session():
 ### LOG RENDERER ###
 
 class _log_transformer(Transformer):
-    def match(self, node:LOG)->bool:
+    def match(self, session:Session, node:LOG)->bool:
         return True
     def transform(self, session:Session, node:Log)->Generator[Any, Flag, list[str]]:
-        children = yield TRANSFORM_CHILDREN(node.children)
-        following = (*x for x in children)
-        raise NotImplementedError()
-        return ("",)
-class _log_transformer_options(Transformer_Options):
+        following = []
+
+        for i,x in enumerate(node.children):
+            res = yield TRANSFORM(x)
+            if (i+1)!=len(node.children):
+                following.extend(("    |-"+x for x in res[:1]))
+                following.extend(("    | "+x for x in res[1:]))
+
+            else:
+                following.extend(("    |-"+x for x in res[:1]))
+                following.extend(("      "+x for x in res[1:]))
+        
+        match node.mode:
+            case LogMode.ERROR:
+                line = "ERROR " + str(node.kwargs["source"])
+            case LogMode.TRANSFORM:
+                line = "TRANSFORM " + str(node.kwargs["source"])
+            case LogMode.ROOT:
+                line = "ROOT "
+            case LogMode.NOTE:
+                line = "NOTE " + node.kwargs["note"]
+        return [line, *following]
+class _log_transformer_options(TransformerOptions):
     def __init__(self):
         self.depth = ContextVar("",default=0)
         self.is_last = ContextVar("",default=False)
