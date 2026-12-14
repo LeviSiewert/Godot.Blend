@@ -23,7 +23,9 @@ class LogMode(Enum):
     ERROR = 0
     TRANSFORM = 1
     ROOT = 2
-        
+
+log_renderer : ContextVar[Session] = ContextVar("log_renderer")
+
 class LOG(Flag):
     ''' Both a flag && a tree component. Execute attaches self to session's tree pointer'''
     mode: LogMode
@@ -38,9 +40,12 @@ class LOG(Flag):
         ptr.children.append(self)
         ## if not retrieved via session.context, this would attach itself to the incorrect node in many circumstances
         return False, None, None
-    def render(self)->str:
-        raise NotImplementedError()
-
+    
+    def render(self, session:Session)->str:
+        renderer = log_renderer.get()
+        t = renderer.options["meta"].session.set(session)
+        return log_renderer.get().transform(self)
+    
     def __repr__(self):
         return "\n".join([str(self.mode), str(self.children)])
 
@@ -253,7 +258,7 @@ class Session():
                 return e.value
             except Exception as e:
                 if kwargs["_depth"] == 0:
-                    e.add_note(self.c_run(self.log_pointer.get).render())
+                    e.add_note(self.c_run(self.log_pointer.get).render(self))
                 raise
             finally:
                 cached.context.run(self.log_pointer.reset, t)
@@ -318,3 +323,21 @@ class Session():
                 completed_result = completed_result,
                 cid = cached.cid,
             )
+
+### LOG RENDERER ###
+
+class _log_transformer(Transformer):
+    def match(self, node:LOG)->bool:
+        return True
+    def transform(self, session:Session, node:Log)->Generator[Any, Flag, list[str]]:
+        children = yield TRANSFORM_CHILDREN(node.children)
+        following = (*x for x in children)
+        raise NotImplementedError()
+        return ("",)
+class _log_transformer_options(Transformer_Options):
+    def __init__(self):
+        self.depth = ContextVar("",default=0)
+        self.is_last = ContextVar("",default=False)
+        
+        self.session = ContextVar("",default=None)
+log_renderer.set(Session([TransformerSet("LogRenderer::Default", [_log_transformer], {"meta":_log_transformer_options})]))

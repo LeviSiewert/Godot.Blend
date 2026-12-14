@@ -459,6 +459,8 @@ class Properties(UserDict):
     def __eq__(self, other):
         return super().__eq__(other)
 
+    def _dif(self, other):
+        raise NotImplementedError("_dif")
 
 ## Definition types
 

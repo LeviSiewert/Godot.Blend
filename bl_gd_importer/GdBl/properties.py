@@ -583,6 +583,9 @@ class Properties(Properties_Base):
         del self.data[k]
 
         
+    def _dif(self, other):
+        raise Exception()
+
 
 classes = [
     Property_Int,
