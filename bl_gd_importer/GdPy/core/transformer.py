@@ -29,19 +29,35 @@ log_renderer : ContextVar[Session] = ContextVar("log_renderer")
 
 class LOG(Flag):
     ''' Both a flag && a tree component. Execute attaches self to session's tree pointer'''
+
     mode: LogMode
-    kwargs: dict
+
+    source : str = '...' ## {source} -> ...
+    result : str = '...' ## -> {result}
+    step   : str = '' ## {source} @step -> 
+    complete   : bool = False ## ~> vs -> 
+    from_cache : bool = False ## -> vs -C>
+    interupted : bool = False ## -> vs -!>
+    transformer_cls : Type = None
+    note : str = '' ### |- NOTE: ... or |- ERROR: ... 
+    history : Iterable[Log] = tuple() ### |- \\ A1 ~> A2 ~> A3
+
     children : list[LOG]
+
     def __init__(self, mode:LogMode, **kwargs):
         self.mode = mode
-        self.kwargs = kwargs
         self.children = []
+        self.update(**kwargs)
+
     def execute(self, session:Session, cid:int, settings:dict)->tuple[bool,Any,Any]:
-        # session.c_run(session.log_ptr.get).children.append(self)
         session.current_log_ptr.children.append(self)
         ## if not retrieved via session.context, this would attach itself to the incorrect node in many circumstances
         return False, None, None
     
+    def update(self, **kwargs):
+        for k,v in kwargs.items():
+            setattr(self, k, v)
+
     def render(self, session:Session)->str:
         renderer = log_renderer.get()
         t = renderer.options["meta"].session.set(session)
@@ -50,6 +66,7 @@ class LOG(Flag):
 
     def __repr__(self):
         return "("+str(self.mode) + "[" + ",".join(["\n"+x.__repr__() for x in self.children]) +"])"
+
 
 class STEP(Flag):
     def __init__(self, name:str, value:Any, caching:bool=False):
@@ -207,17 +224,12 @@ class Session():
                 ## Step fullfilled already:
                 if (not (cache.steps is None)) and (kwargs.get("step", None) in cache.steps.keys()):
                     res = cache.steps[kwargs["step"]]
-                    log.kwargs["cached"] = True
-                    log.kwargs["result"] = res.__repr__()
-                    log.kwargs["step"] = kwargs["step"]
+                    log.update(cached=True, result=res.__repr__(), step=kwargs["step"])
                     return res
                 # completed && cls.return_completed:
                 elif (cache.completed) and (cls.step_return_completed):
                     res = cache.completed_result
-                    log.kwargs["cached"] = True
-                    log.kwargs["result"] = res.__repr__()
-                    log.kwargs["completed"] = True
-                    log.kwargs["step"] = kwargs["step"]
+                    log.update(cached=True, result=res.__repr__(), completed=True, step=kwargs["step"])
                     return res
                 # completed and restart forced:
                 # elif (cache.completed) and (cls.restart_generator):
@@ -266,16 +278,14 @@ class Session():
                 try:
                     ret, value = gen.send(kwargs) ## Will enter context within middle.
                     if ret:
-                        log.kwargs["result"] = value.__repr__()
-                        log.kwargs["complete"] = False
+                        log.update(result=value.__repr__(), complete=False)
                         return value
                 except StopIteration as e:
-                    log.kwargs["result"] = e.value.__repr__()
-                    log.kwargs["complete"] = True
+                    log.update(result=e.value.__repr__(), complete=True)
                     self.cleanup(cid, e.value)
                     return e.value
                 except Exception as e:
-                    LOG(LogMode.ERROR, obj=e).execute(self, cid, kwargs)
+                    LOG(LogMode.ERROR, note=e).execute(self, cid, kwargs)
                     raise e
             
             raise Exception("How did you get here???")
@@ -358,29 +368,56 @@ class Session():
 class _log_transformer(Transformer):
     def match(self, session:Session, node:LOG)->bool:
         return True
+
     def transform(self, session:Session, node:Log)->Generator[Any, Flag, list[str]]:
         following = []
 
         for i,x in enumerate(node.children):
             res = yield TRANSFORM(x)
             if (i+1)!=len(node.children):
-                following.extend(("    |-"+x for x in res[:1]))
+                following.extend(("    |- "+x for x in res[:1]))
                 following.extend(("    | "+x for x in res[1:]))
 
             else:
-                following.extend(("    |-"+x for x in res[:1]))
-                following.extend(("      "+x for x in res[1:]))
+                following.extend(("    |- "+x for x in res[:1]))
+                following.extend(("       "+x for x in res[1:]))
         
         match node.mode:
             case LogMode.ERROR:
-                line = "ERROR " + str(node.kwargs["source"])
+                line = self.render_ERROR(node)
             case LogMode.TRANSFORM:
-                line = "TRANSFORM " + str(node.kwargs["source"])
+                line = self.render_TRANSFORM(node)
             case LogMode.ROOT:
-                line = "ROOT "
+                line = self.render_ROOT(node)
             case LogMode.NOTE:
-                line = "NOTE " + node.kwargs["note"]
-        return [line, *following]
+                line = self.render_NOTE(node)
+        return [*line, *following]
+
+    def render_ERROR(self, node)->str:
+        return ["ERROR " + node.note]
+
+    def render_TRANSFORM(self, node)->str:
+        return [
+            " ".join(filter(lambda x: x != "",[
+                node.source,
+                f"@{node.step}" if node.step else "",
+                "".join ([
+                    "~" if not node.complete else "-",
+                    "C" if node.from_cache else "",
+                    "!" if node.interupted else "",
+                    ">" 
+                ]),
+                node.result,
+                "" if node.transformer_cls is None else f"via {node.transformer_cls.__class__.__name__}"
+            ])),
+        ]
+
+    def render_ROOT(self, node)->str:
+        return ["ROOT"]
+
+    def render_NOTE(self, node)->str:
+        return ["NOTE " + node.note]
+
 class _log_transformer_options(TransformerOptions):
     def __init__(self):
         self.depth = ContextVar("",default=0)
