@@ -43,6 +43,7 @@ class LOG(Flag):
     history : Iterable[Log] = tuple() ### |- \\ A1 ~> A2 ~> A3
 
     children : list[LOG]
+    parent : LOG|None = None
 
     def __init__(self, mode:LogMode, **kwargs):
         self.mode = mode
@@ -51,6 +52,7 @@ class LOG(Flag):
 
     def execute(self, session:Session, cid:int, settings:dict)->tuple[bool,Any,Any]:
         session.current_log_ptr.children.append(self)
+        self.parent = session.current_log_ptr
         ## if not retrieved via session.context, this would attach itself to the incorrect node in many circumstances
         return False, None, None
     
@@ -292,7 +294,7 @@ class Session():
                     return e.value
                 except Exception as e:
                     LOG(LogMode.ERROR, note=e).execute(self, cid, kwargs)
-                    if self.current_log_ptr.mode is LogMode.ROOT:
+                    if self.current_log_ptr.parent.mode == LogMode.ROOT:
                         e.add_note(self.current_log_ptr.render())
                     raise e
             
