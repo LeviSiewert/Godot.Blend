@@ -295,7 +295,7 @@ class Session():
                 except Exception as e:
                     LOG(LogMode.ERROR, note=e).execute(self, cid, kwargs)
                     if self.current_log_ptr.parent.mode == LogMode.ROOT:
-                        e.add_note(self.current_log_ptr.render())
+                        e.add_note(self.current_log_ptr.render(self))
                     raise e
             
             raise Exception("How did you get here???")

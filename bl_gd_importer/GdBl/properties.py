@@ -583,8 +583,12 @@ class Properties(Properties_Base):
         del self.data[k]
 
         
-    def _dif(self, other):
-        raise Exception()
+    # def _dif(self, other):
+    #     if not (isinstance(other, Properties)):
+    #         raise ValueError(other.__class__, self.__class__)
+    #     keys = set(*other.keys(), self.keys())
+    #     return {k:(getattr(value,k,"N/A"),getattr(self,k,"N/A")) for k in keys if (getattr(value,k) != getattr(self,k))}
+
 
 
 classes = [

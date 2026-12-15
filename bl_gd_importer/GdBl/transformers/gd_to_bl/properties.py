@@ -56,8 +56,8 @@ class UTILITIES():
     @staticmethod
     def iter_dict(val, *args, **kwargs):
         items = OrderedDict(val.items(*args, **kwargs))
-        keys = yield TRANSFORM_CHILDREN((k for k,v in items), as_generator=True)
-        vals = yield TRANSFORM_CHILDREN((v for k,v in items), as_generator=True)
+        keys = yield TRANSFORM_CHILDREN((k for k,v in items.items()), as_generator=True)
+        vals = yield TRANSFORM_CHILDREN((v for k,v in items.items()), as_generator=True)
         res = {}
         for k,v in zip(keys, vals):
             res[k]= v

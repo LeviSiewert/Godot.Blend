@@ -460,7 +460,11 @@ class Properties(UserDict):
         return super().__eq__(other)
 
     def _dif(self, other):
-        raise NotImplementedError("_dif")
+        if not (isinstance(other, (Properties,dict,UserDict))):
+            raise ValueError(other.__class__, (Properties,dict,UserDict))
+        keys = set(*other.keys(), self.keys())
+        return {k:(other.get(k,"N/A"),self.get(k,"N/A")) for k in keys if ((other.get(k,"N/A") != self.get(k,"N/A")))}
+
 
 ## Definition types
 
