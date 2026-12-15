@@ -150,6 +150,9 @@ class TransformerSet():
                 return t
         return None
 
+    def __repr__(self)->str:
+        return self.name
+
 class TransformerOptions():
     ''' Generic container that stores context var settings & returns cache hash contribution '''
     
@@ -196,7 +199,7 @@ class Session():
             if not transformer is None:
                 return transformer
         LOG(LogMode.ERROR).execute(self, None, {})
-        raise NotImplementedError("Unmatched transformer Target", node.__class__, node, )
+        raise NotImplementedError("Unmatched transformer Target", node.__class__, node, self.transformer_sets.get() )
     
     def __setup__(self):
         self.transformer_sets = ContextVar("", default = tuple())
@@ -404,7 +407,7 @@ class _log_transformer(Transformer):
         return [*line, *following]
 
     def render_ERROR(self, node)->str:
-        return ["ERROR " + node.note]
+        return ["ERROR " + str(node.note)]
 
     def render_TRANSFORM(self, node)->str:
         return [

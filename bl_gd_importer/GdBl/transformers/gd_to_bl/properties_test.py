@@ -43,7 +43,10 @@ class TestProperties(TransformerDirect):
         def clean():
             self.source.clear()
             self.target.clear()
-        
+            self.gd_to_bl.cache.clear()
+            self.bl_to_gd.cache.clear()
+        ## Hiding this and testing doesnt match??
+
         val = GdProperties()
         self.source.store(val)
         yield self.source, val 

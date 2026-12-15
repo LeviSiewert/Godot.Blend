@@ -1,7 +1,7 @@
 import bpy
 
 from ._transformers import GdToBlTransformer, GdToBlTransformerSet, BlToGdTransformer, BlToGdTransformerSet, TransformerOptions
-from ....GdPy.core.transformer import TRANSFORM, TRANSFORM_CHILDREN, STEP
+from ....GdPy.core.transformer import TRANSFORM, TRANSFORM_CHILDREN, STEP, LOG, LogMode
 
 from contextvars import ContextVar
 from typing import Any, Callable, TypeAlias, Generator
@@ -131,7 +131,7 @@ class PropertyOther():
         def match(self, session, node):
             return isinstance(node, (BlInt, BlFloat, BlVector, BlString,))
         def transform(self, session, node:BlInt|BlFloat|BlVector|BlString):
-            properties : BlProperties = session.options["properties"].properties.get()
+            properties : BlProperties = session.options["properties"].bl_properties.get()
             return node.export(properties=properties)
     class GdToBl(GdToBlTransformer):
         subtypes = (int, float, *BlVector.subtypes.values(), str)
@@ -141,12 +141,25 @@ class PropertyOther():
             properties : BlProperties = session.options["properties"].bl_properties.get()
             return properties.bin_store(node, return_type=ReturnType.POINTER)
 
-SUB_bl_to_gd = BlToGdTransformerSet("bl_to_gd::properties.py",
+class Default():
+    class BlToGd(BlToGdTransformer):
+        def match(self, session, node)->bool:
+            return True
+        def transform(self, session, node):
+            return node
+    class GdToBl(GdToBlTransformer):
+        def match(self, session, node)->bool:
+            return True
+        def transform(self, session, node):
+            return node
+
+SUB_bl_to_gd = BlToGdTransformerSet("bl_to_gd::properties.py::SUB",
     transformers=[
         PropertyArray.BlToGd,
         PropertyDict.BlToGd,
         PropertyPromise.BlToGd,
         PropertyOther.BlToGd,
+        Default.BlToGd
     ],
     options={
         "properties":OPTIONS_BlToGd,
@@ -154,12 +167,13 @@ SUB_bl_to_gd = BlToGdTransformerSet("bl_to_gd::properties.py",
 )
 
 
-SUB_gd_to_bl = GdToBlTransformerSet("gd_to_gl::properties.py",
+SUB_gd_to_bl = GdToBlTransformerSet("gd_to_gl::properties.py::SUB",
     transformers=[
         PropertyArray.GdToBl,
         PropertyDict.GdToBl,
         PropertyPromise.GdToBl,
         PropertyOther.GdToBl,
+        Default.GdToBl
     ],
     options={
         "properties":OPTIONS_GdToBl,
@@ -172,9 +186,11 @@ class Properties():
         def match(self, session, node)->bool:
             return isinstance(node, BlProperties)
         def transform(self, session, node)->Generator[Any, Any, GdProperties]:#->GdProperties:
-            t = session.transformer_sets.set(tuple([SUB_bl_to_gd]))
+            t = session.transformer_sets.set((SUB_bl_to_gd,))
+            t1 = session.options["properties"].bl_properties.set(node)
             di = yield from UTILITIES.iter_dict(node, return_type=ReturnType.PROPERTY)
             session.transformer_sets.reset(t)
+            session.options["properties"].bl_properties.reset(t1)
             return GdProperties(di)
         
     class GdToBl(GdToBlTransformer):
