@@ -113,6 +113,7 @@ class Transformer():
     memoized : bool = True
     use_steps : bool = True
     keep_steps : bool = False
+    step_return_completed : bool = True
 
     def match(self, session:Session, node:Any)->bool:
         raise NotImplementedError()
@@ -230,12 +231,12 @@ class Session():
                 ## Step fullfilled already:
                 if (not (cache.steps is None)) and (kwargs.get("step", None) in cache.steps.keys()):
                     res = cache.steps[kwargs["step"]]
-                    log.update(cached=True, result=res.__repr__(), step=kwargs["step"])
+                    log.update(cached=True, result=res.__repr__(), step=kwargs.get("step", None))
                     return res
                 # completed && cls.return_completed:
                 elif (cache.completed) and (cls.step_return_completed):
                     res = cache.completed_result
-                    log.update(cached=True, result=res.__repr__(), completed=True, step=kwargs["step"])
+                    log.update(cached=True, result=res.__repr__(), completed=True, step=kwargs.get("step", None))
                     return res
                 # completed and restart forced:
                 # elif (cache.completed) and (cls.restart_generator):
@@ -288,7 +289,6 @@ class Session():
                         return value
                 except StopIteration as e:
                     log.update(result=e.value.__repr__(), complete=True)
-                    self.cleanup(cid, e.value)
                     return e.value
                 except Exception as e:
                     LOG(LogMode.ERROR, note=e).execute(self, cid, kwargs)
