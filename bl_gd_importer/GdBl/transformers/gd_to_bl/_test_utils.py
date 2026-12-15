@@ -69,8 +69,8 @@ class TransformerDirect():
     
     def test_gd_to_bl(self):
         for bl,gd in self.data():
-            source = gd
-            result = self.transform_gd_to_bl(bl)
+            source = bl
+            result = self.transform_gd_to_bl(gd)
             self.bl_bl_compare(source,result)
 
     def test_round_trip_bl(self):
