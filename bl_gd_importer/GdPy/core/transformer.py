@@ -196,7 +196,7 @@ class Session():
             if not transformer is None:
                 return transformer
         LOG(LogMode.ERROR).execute(self, None, {})
-        raise NotImplementedError("Unmatched transformer Target", node)
+        raise NotImplementedError("Unmatched transformer Target", node.__class__, node, )
     
     def __setup__(self):
         self.transformer_sets = ContextVar("", default = tuple())
