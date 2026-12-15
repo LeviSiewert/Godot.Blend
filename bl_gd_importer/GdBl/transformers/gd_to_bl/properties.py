@@ -146,11 +146,15 @@ class Default():
         def match(self, session, node)->bool:
             return True
         def transform(self, session, node):
+            if isinstance(node, float):
+                return round(node, 5)
             return node
     class GdToBl(GdToBlTransformer):
         def match(self, session, node)->bool:
             return True
         def transform(self, session, node):
+            if isinstance(node, float):
+                return round(node, 5)
             return node
 
 SUB_bl_to_gd = BlToGdTransformerSet("bl_to_gd::properties.py::SUB",

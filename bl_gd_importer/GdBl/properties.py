@@ -195,7 +195,7 @@ class Property_Float(Property_Base):
     def dump(self, properties=None):
         pass
     def export(self, properties=None):
-        return self.value
+        return round(self.value, 5)
 
 class Property_Bin_Float(Property_Bin):
     data : bpy.props.CollectionProperty(type=Property_Float) #type:ignore
